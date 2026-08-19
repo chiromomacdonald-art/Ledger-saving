@@ -1,0 +1,1585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+<meta name="theme-color" content="#245aa8" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Savings Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!-- SheetJS for Excel export (CDN). Fallback to CSV if unavailable -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#cfeefe; /* left blue */
+    --bg-2:#e6f4ff; /* mid */
+    --bg-green:#e6fff0; /* right light green */
+    --paper:#ffffff;
+    --paper-2:#fbfbfd;
+    --ink:#0b2330;
+    --ink-soft:#466675;
+    --rule:#d7e9f2;
+    --gold:#3b82f6;
+    --gold-deep:#245aa8;
+    --sage:#34d399;
+    --sage-deep:#0f8a5a;
+    --red:#ef4444;
+    --shadow: rgba(3,40,60,.06);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  body{
+    background: linear-gradient(90deg, var(--bg) 0%, var(--bg-2) 55%, var(--bg-green) 100%);
+    min-height:100vh;
+    min-height:100dvh;
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    padding:36px 16px 64px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: max(64px, calc(64px + env(safe-area-inset-bottom)));
+    display:flex;
+    justify-content:center;
+    overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+  }
+  .page{
+    width:100%;
+    max-width:980px;
+  }
+  button, .checkbox, .icon-btn, select, input{ touch-action:manipulation; }
+  @media (max-width:600px){
+    body{ padding:20px 12px 48px; padding-left:max(12px, env(safe-area-inset-left)); padding-right:max(12px, env(safe-area-inset-right)); }
+  }
+
+  /* ---------- Header ---------- */
+  .masthead{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:20px;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+  }
+  .title-block h1{
+    font-family:'Fraunces',serif;
+    font-optical-sizing:auto;
+    font-weight:800;
+    font-size:42px;
+    letter-spacing:-.01em;
+    margin:0 0 2px;
+    line-height:1.1;
+    background: linear-gradient(180deg, #ff9f1c 0%, #ff6b00 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    text-shadow:
+      0 1px 0 rgba(0,0,0,0.12),
+      0 3px 6px rgba(0,0,0,0.15),
+      0 6px 18px rgba(0,0,0,0.12);
+  }
+  /* reflection removed to keep heading unique */
+  .title-block .sub{
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+    opacity:.9;
+  }
+
+  .date-nav{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--paper);
+    border-radius:999px;
+    padding:6px 8px 6px 18px;
+    box-shadow:0 8px 22px var(--shadow);
+  }
+  .date-nav .date-label{
+    font-family:'Space Mono',monospace;
+    font-size:14px;
+    font-weight:700;
+    min-width:150px;
+    text-align:center;
+  }
+  .date-nav button{
+    width:32px;height:32px;
+    border-radius:50%;
+    border:1px solid var(--rule);
+    background:var(--paper-2);
+    color:var(--ink);
+    font-size:15px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .12s ease, background .12s ease;
+  }
+  .date-nav button:hover{ background:var(--gold); color:#fff; }
+  .date-nav button:active{ transform:scale(.92); }
+  .date-nav .today-btn{
+    width:auto;border-radius:999px;padding:0 12px;
+    font-family:'Inter',sans-serif;font-size:12px;font-weight:600;
+    min-height:38px;
+  }
+
+  @media (max-width:600px){
+    .masthead{ flex-direction:column; align-items:stretch; gap:14px; }
+    .title-block h1{ font-size:30px; }
+    .title-block .sub{ font-size:11px; }
+    .date-nav{
+      width:100%;
+      justify-content:space-between;
+      padding:8px 8px 8px 12px;
+      flex-wrap:nowrap;
+    }
+    .date-nav .date-label{ min-width:0; flex:1; }
+    .date-nav .date-label form{ flex-wrap:nowrap; }
+    .date-nav select{
+      min-width:0;
+      flex:1;
+      font-size:13px;
+      padding:6px 2px;
+    }
+    .date-nav button{ width:38px; height:38px; flex:none; font-size:16px; }
+    .date-nav .today-btn{ width:auto; font-size:11px; padding:0 10px; }
+  }
+
+  /* ---------- Stamp badge ---------- */
+  .stamp-row{
+    display:flex;
+    gap:16px;
+    margin-bottom:26px;
+    flex-wrap:wrap;
+  }
+
+  /* ---------- Goal card ---------- */
+  .goal-card{
+    background:var(--paper);
+    border-radius:16px;
+    padding:20px 22px;
+    box-shadow:0 12px 30px var(--shadow);
+    margin-bottom:18px;
+  }
+  @media (max-width:600px){
+    .goal-card{ padding:16px; border-radius:14px; }
+  }
+  .goal-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  .goal-head h2{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:20px;
+    margin:0;
+  }
+  @media (max-width:600px){
+    .goal-head{ flex-direction:column; align-items:flex-start; gap:8px; }
+    .goal-head h2{ font-size:18px; }
+    .goal-title-input{ width:100%; min-width:0 !important; }
+  }
+  .goal-edit{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    color:var(--ink-soft);
+  }
+  .goal-edit input{
+    width:130px;
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    border:1.5px solid var(--rule);
+    background:var(--paper-2);
+    border-radius:7px;
+    padding:5px 8px;
+    color:var(--ink);
+    outline:none;
+  }
+  .goal-edit input:focus{ border-color:var(--gold); }
+  .goal-edit button{
+    font-family:'Inter',sans-serif;
+    font-size:12px;
+    font-weight:600;
+    border:none;
+    border-radius:7px;
+    padding:5px 10px;
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+  }
+  .goal-display{
+    font-family:Space Mono,monospace;
+    margin-left:8px;
+    font-weight:800;
+    color:var(--gold-deep);
+  }
+  .goal-label{
+    font-weight:700;
+    color:var(--gold-deep);
+    margin-right:6px;
+  }
+  .goal-bar-track{
+    width:100%;
+    height:16px;
+    background:var(--paper-2);
+    border:1.5px solid var(--rule);
+    border-radius:999px;
+    overflow:hidden;
+    margin-bottom:12px;
+  }
+  .goal-bar-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--sage) 0%, var(--gold) 100%);
+    border-radius:999px 0 0 999px;
+    transition:width .3s ease;
+  }
+  .goal-figures{
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .goal-figure{
+    flex:1;
+    min-width:130px;
+  }
+  .goal-figure .num{
+    font-family:'Space Mono',monospace;
+    font-weight:700;
+    font-size:19px;
+  }
+  .goal-figure.remaining .num{ color:var(--red); }
+  .goal-figure.saved .num{ color:var(--sage-deep); }
+  .goal-figure .lbl{
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  .goal-pct{
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    color:var(--ink-soft);
+    margin-bottom:8px;
+  }
+  #targetsForm label{ flex-basis:100%; margin-bottom:2px; }
+  #targetsForm input[type=number]{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    border:1.5px solid var(--rule);
+    background:var(--paper-2);
+    border-radius:9px;
+    padding:9px 10px;
+    color:var(--ink);
+    outline:none;
+    width:110px;
+    min-height:40px;
+  }
+  #targetsForm input[type=number]:focus{ border-color:var(--gold); }
+  #targetsForm button{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:13px;
+    border:none;
+    border-radius:9px;
+    padding:0 14px;
+    min-height:40px;
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+  }
+  @media (max-width:600px){
+    #targetsForm{ flex-direction:column; align-items:stretch !important; }
+    #targetsForm input[type=number]{ width:100%; }
+    #targetsForm button{ width:100%; padding:10px 0; }
+  }
+  .goal-visuals{
+    display:flex;
+    gap:22px;
+    align-items:center;
+    margin-top:16px;
+    flex-wrap:wrap;
+  }
+  @media (max-width:600px){
+    .goal-figures{ flex-direction:column; gap:12px; }
+    .goal-visuals{ flex-direction:column; align-items:flex-start; gap:18px; }
+    .donut-wrap, .account-pie{ width:100%; }
+  }
+  .donut-wrap{
+    flex:none;
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .donut-legend{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+  }
+  .account-pie{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin-top:14px;
+  }
+  .pie{
+    width:110px;height:110px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 8px 18px var(--shadow);
+  }
+  .pie-center{position:absolute;width:70px;height:70px;border-radius:50%;background:var(--paper);display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-weight:700;color:var(--ink);}
+  .pie-legend{display:flex;flex-direction:column;gap:6px;font-family:'Space Mono',monospace;font-size:12px;color:var(--ink-soft);}
+  .category-remaining{font-size:11px;color:var(--ink-soft);opacity:0.9;margin-top:4px;font-family:'Space Mono',monospace}
+  .summary-graph{margin-top:18px;background:var(--paper);border-radius:12px;padding:14px;box-shadow:0 8px 22px var(--shadow);}
+  .summary-graph h3{font-family:'Fraunces',serif;font-size:15px;margin:0 0 8px}
+  .summary-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .summary-label{width:150px;font-family:'Space Mono',monospace;font-size:13px;color:var(--ink-soft)}
+  .summary-bar-track{flex:1;height:12px;background:var(--paper-2);border-radius:999px;overflow:hidden;border:1px solid var(--rule)}
+  .summary-bar{height:100%;border-radius:999px}
+  .summary-value{width:130px;text-align:right;font-family:'Space Mono',monospace;font-weight:700}
+  .export-btn{font-family:Inter, sans-serif;font-size:13px;padding:6px 10px;border-radius:8px;border:none;background:var(--ink);color:var(--paper);cursor:pointer;margin-left:8px}
+  @media (max-width:600px){
+    .summary-graph{ padding:12px; }
+    .summary-row{ flex-wrap:wrap; gap:4px 10px; }
+    .summary-label{ width:auto; flex:1 1 100%; order:1; }
+    .summary-bar-track{ order:3; flex-basis:100%; }
+    .summary-value{ width:auto; order:2; margin-left:auto; text-align:right; }
+    .export-btn{ min-height:38px; padding:8px 12px; }
+    .bar-label{ width:96px; font-size:11.5px; }
+  }
+  .bar-graph{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+  .bar-group{display:flex;gap:8px;align-items:center}
+  .bar-label{width:120px;font-family:'Space Mono',monospace;color:var(--ink-soft);font-size:13px}
+  .bar-track{flex:1;height:12px;background:var(--paper-2);border-radius:999px;overflow:hidden;border:1px solid var(--rule)}
+  .bar-fill{height:100%;border-radius:999px}
+  .all-savings{margin-top:18px;background:var(--paper);border-radius:12px;padding:12px;box-shadow:0 8px 22px var(--shadow);}
+  .all-savings h3{margin:0 0 8px;font-family:'Fraunces',serif;font-size:15px}
+  .savings-list{max-height:220px;overflow:auto;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+  .savings-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;border:1px solid var(--rule)}
+  .savings-item .meta{font-family:'Space Mono',monospace;color:var(--ink-soft);font-size:13px}
+  .savings-item .del{margin-left:auto;background:transparent;border:none;color:var(--red);cursor:pointer}
+  .pie-item{display:flex;align-items:center;gap:8px}
+  .pie-swatch{width:12px;height:12px;border-radius:3px}
+  .legend-item{
+    display:flex;
+    align-items:center;
+    gap:7px;
+  }
+  .legend-swatch{
+    width:11px;height:11px;
+    border-radius:3px;
+    flex:none;
+  }
+  .legend-swatch.saved{ background:var(--sage); }
+  .legend-swatch.remaining{ background:var(--paper-2); border:1.5px solid var(--rule); }
+  .stamp{
+    position:relative;
+    flex:1;
+    min-width:220px;
+    background:var(--paper);
+    border-radius:14px;
+    padding:18px 20px;
+    box-shadow:0 10px 26px var(--shadow);
+    display:flex;
+    align-items:center;
+    gap:16px;
+  }
+  @media (max-width:600px){
+    .stamp-row{ gap:10px; }
+    .stamp{ min-width:0; flex:1 1 calc(50% - 5px); padding:14px 12px; gap:10px; }
+    .stamp-badge{ width:48px; height:48px; }
+    .stamp .stamp-num{ font-size:18px; }
+    .stamp .stamp-label{ font-size:10px; }
+  }
+  .stamp-badge{
+    width:64px;height:64px;flex:none;
+  }
+  .stamp .stamp-num{
+    font-family:'Space Mono',monospace;
+    font-size:24px;
+    font-weight:700;
+    line-height:1;
+  }
+  .stamp .stamp-label{
+    font-size:11.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+
+  /* ---------- Columns ---------- */
+  .columns{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+  }
+  @media (max-width:720px){
+    .columns{grid-template-columns:1fr;}
+  }
+  .panel{
+    background:var(--paper);
+    border-radius:16px;
+    padding:22px 22px 20px;
+    box-shadow:0 12px 30px var(--shadow);
+    display:flex;
+    flex-direction:column;
+    min-height:340px;
+  }
+  @media (max-width:600px){
+    .panel{ padding:16px 14px 16px; border-radius:14px; min-height:0; }
+  }
+  .panel-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:14px;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:10px;
+  }
+  .panel-head h2{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:22px;
+    margin:0;
+  }
+  .panel-head .tally{
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    color:var(--ink-soft);
+  }
+
+  /* input row */
+  .add-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .add-row input[type=text], .add-row input[type=number]{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    border:1.5px solid var(--rule);
+    background:var(--paper-2);
+    border-radius:9px;
+    padding:9px 12px;
+    color:var(--ink);
+    outline:none;
+  }
+  .add-row input:focus{ border-color:var(--gold); }
+  .add-row input[type=text]{ flex:1; min-width:0; }
+  .savings-row input[type=number]{ width:96px; }
+  .savings-row input[name=note]{ flex:1; min-width:0; }
+  .add-row select{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    border:1.5px solid var(--rule);
+    background:var(--paper-2);
+    border-radius:9px;
+    padding:9px 10px;
+    color:var(--ink);
+    outline:none;
+  }
+  .add-row select:focus{ border-color:var(--gold); }
+  .add-row button{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:13.5px;
+    border:none;
+    border-radius:9px;
+    padding:0 16px;
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+    transition:background .12s ease;
+    min-height:40px;
+  }
+  .add-row button:hover{ background:var(--sage-deep); }
+  .add-row button:active, .icon-btn:active, .date-nav button:active, .checkbox:active{ transform:scale(.94); }
+  .add-row button:focus-visible, .icon-btn:focus-visible, .date-nav button:focus-visible{
+    outline:2px solid var(--gold); outline-offset:2px;
+  }
+
+  /* ---------- Mobile: stack add-row forms, full-width controls, larger touch targets ---------- */
+  @media (max-width:600px){
+    .add-row{ flex-direction:column; gap:8px; }
+    .add-row input[type=text], .add-row input[type=number], .add-row select{
+      width:100%;
+      font-size:16px;
+      min-height:42px;
+      padding:9px 12px;
+    }
+    .add-row > div{ width:100%; }
+    #taskForm > div[style*="display:flex"]{ flex-wrap:wrap; }
+    #taskForm select{ flex:1; min-width:90px; }
+    .savings-row input[type=number]{ width:100%; }
+    .add-row button{ width:100%; min-height:44px; font-size:14.5px; }
+  }
+
+  /* lists */
+  .list{
+    list-style:none;
+    margin:0;padding:0;
+    flex:1;
+    overflow-y:auto;
+    max-height:340px;
+  }
+  .list::-webkit-scrollbar{ width:8px; }
+  .list::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:8px; }
+
+  .task-item, .save-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 2px;
+    border-bottom:1px dashed var(--rule);
+  }
+  .task-item:last-child, .save-item:last-child{ border-bottom:none; }
+  @media (max-width:600px){
+    .task-item, .save-item{ padding:11px 2px; gap:8px; }
+    .task-status{ display:none; }
+    .save-item{ flex-wrap:wrap; }
+    .save-note{ flex-basis:100%; order:3; margin-top:2px; }
+    .save-account{ margin-left:0; }
+  }
+
+  .checkbox{
+    width:20px;height:20px;flex:none;
+    border:2px solid var(--ink);
+    border-radius:5px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    background:transparent;
+    transition:background .12s ease;
+  }
+  @media (max-width:600px){
+    .checkbox{ width:26px; height:26px; }
+    .checkbox svg{ width:15px; height:15px; }
+  }
+  .checkbox.checked{ background:var(--sage); border-color:var(--sage-deep); }
+  .checkbox.checked svg{ display:block; }
+  .checkbox svg{ display:none; width:12px;height:12px; }
+
+  .task-text{
+    flex:1;
+    font-size:14.5px;
+    line-height:1.3;
+  }
+  .task-date{
+    display:block;
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+  .task-text.done{
+    text-decoration:line-through;
+    color:var(--ink-soft);
+  }
+  .task-status{
+    flex:none;
+    font-family:'Space Mono',monospace;
+    font-size:10px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    font-weight:700;
+    padding:3px 8px;
+    border-radius:999px;
+    white-space:nowrap;
+  }
+  .task-status.done{
+    background:#e2ecd9;
+    color:var(--sage-deep);
+  }
+  .task-status.pending{
+    background:#f3e6cf;
+    color:var(--gold-deep);
+  }
+
+  .save-amount{
+    font-family:'Space Mono',monospace;
+    font-weight:700;
+    font-size:14.5px;
+    color:var(--gold-deep);
+    min-width:74px;
+  }
+  .save-note{
+    flex:1;
+    font-size:13.5px;
+    color:var(--ink-soft);
+  }
+  .save-account{
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+    color:var(--gold-deep);
+    margin-left:8px;
+    white-space:nowrap;
+  }
+
+  .icon-btn{
+    width:26px;height:26px;flex:none;
+    border:none;background:transparent;
+    color:var(--red);
+    cursor:pointer;
+    border-radius:6px;
+    display:flex;align-items:center;justify-content:center;
+    opacity:.55;
+    transition:opacity .12s ease, background .12s ease;
+  }
+  .icon-btn:hover{ opacity:1; background:#f1dedd; }
+  @media (max-width:600px){
+    .icon-btn{ width:34px; height:34px; opacity:.75; }
+  }
+
+  .empty-state{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    color:var(--ink-soft);
+    padding:20px 10px;
+    gap:6px;
+  }
+  .empty-state .glyph{ font-size:26px; opacity:.6; }
+  .empty-state .msg{ font-size:13.5px; max-width:220px; }
+
+  .day-total{
+    margin-top:12px;
+    padding-top:10px;
+    border-top:2px solid var(--ink);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-family:'Space Mono',monospace;
+    font-size:14px;
+    font-weight:700;
+  }
+
+  /* sparkline */
+  .trend{
+    margin-top:18px;
+    background:var(--paper);
+    border-radius:16px;
+    padding:20px 22px;
+    box-shadow:0 12px 30px var(--shadow);
+  }
+  @media (max-width:600px){
+    .trend{ padding:14px 12px; border-radius:14px; }
+    .bars{ gap:6px; }
+    .bar-value{ font-size:8.5px; }
+    .bar-day{ font-size:9px; }
+  }
+  .trend h3{
+    font-family:'Fraunces',serif;
+    font-size:16px;
+    font-weight:600;
+    margin:0 0 12px;
+  }
+  .bars{
+    display:flex;
+    align-items:flex-end;
+    gap:10px;
+    height:112px;
+  }
+  .task-trend{
+    margin-top:14px;
+    background:var(--paper-2);
+    border-radius:12px;
+    padding:12px;
+  }
+  .task-bars{ display:flex; gap:10px; align-items:flex-end; height:72px; }
+  .task-col{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; }
+  .task-fill{ width:100%; max-width:34px; background:linear-gradient(180deg, var(--gold) 0%, var(--sage) 100%); border-radius:6px 6px 2px 2px; min-height:3px; }
+  .task-value{ font-family:'Space Mono',monospace; font-size:9.5px; color:var(--ink-soft); }
+  .task-day{ font-family:'Space Mono',monospace; font-size:10px; color:var(--ink-soft); }
+  .bar-col{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-end;
+    height:100%;
+    gap:6px;
+  }
+  .bar-value{
+    font-family:'Space Mono',monospace;
+    font-size:9.5px;
+    color:var(--ink-soft);
+    white-space:nowrap;
+  }
+  .bar{
+    width:100%;
+    max-width:34px;
+    background:linear-gradient(180deg, var(--gold) 0%, var(--sage) 100%);
+    border-radius:5px 5px 2px 2px;
+    min-height:3px;
+  }
+  .bar-day{
+    font-family:'Space Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+  }
+
+  .loading{
+    color:var(--paper);
+    text-align:center;
+    font-family:'Space Mono',monospace;
+    padding:60px 0;
+    opacity:.8;
+  }
+  .hint{
+    text-align:center;
+    font-size:12px;
+    color:var(--paper);
+    opacity:.55;
+    margin-top:22px;
+  }
+  /* confirm modal */
+  .confirm-modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9999}
+  .confirm-modal[aria-hidden="false"]{display:flex}
+  .confirm-backdrop{position:absolute;inset:0;background:rgba(3,40,60,0.45)}
+  .confirm-box{position:relative;background:var(--paper);border-radius:10px;padding:18px 16px;max-width:420px;width:92%;box-shadow:0 12px 30px var(--shadow);z-index:2}
+  .confirm-msg{font-family:'Fraunces',serif;font-size:16px;margin-bottom:12px;color:var(--ink)}
+  .confirm-buttons{display:flex;gap:10px;justify-content:flex-end}
+  .confirm-btn{padding:8px 12px;border-radius:8px;border:1px solid var(--rule);background:transparent;cursor:pointer;min-height:40px}
+  .confirm-ok{background:var(--red);color:var(--paper);border:none}
+  @media (max-width:600px){
+    .confirm-box{ padding:18px 16px 16px; border-radius:14px; }
+    .confirm-buttons{ flex-direction:column-reverse; gap:8px; }
+    .confirm-btn{ width:100%; min-height:44px; font-size:15px; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="app">
+  <div class="loading">Opening today's ledger…</div>
+</div>
+
+<!-- Confirmation modal -->
+<div id="confirmModal" class="confirm-modal" aria-hidden="true">
+  <div class="confirm-backdrop"></div>
+  <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div id="confirmTitle" class="confirm-msg">Are you sure?</div>
+    <div class="confirm-buttons">
+      <button id="confirmCancel" class="confirm-btn">Cancel</button>
+      <button id="confirmOk" class="confirm-btn confirm-ok">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = "app-data";
+  const app = document.getElementById("app");
+
+  const todayStr = () => fmtDate(new Date());
+  function fmtDate(d){
+    const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,"0"), day=String(d.getDate()).padStart(2,"0");
+    return `${y}-${m}-${day}`;
+  }
+  function displayDate(dateStr){
+    const [y,m,d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m-1, d);
+    const opts = { weekday:'short', month:'short', day:'numeric' };
+    return dt.toLocaleDateString('en-US', opts);
+  }
+  function addDays(dateStr, n){
+    const [y,m,d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m-1, d);
+    dt.setDate(dt.getDate()+n);
+    return fmtDate(dt);
+  }
+  function uid(){ return Math.random().toString(36).slice(2,10); }
+
+  const DEFAULT_GOAL = 21000000;
+  const DEFAULT_TITLE = 'Car fund goal (Golf 7)';
+  let state = { days: {}, goal: DEFAULT_GOAL };
+  let currentDate = todayStr();
+  let saving = false;
+  let pendingSave = false;
+
+  function getDay(dateStr){
+    if(!state.days[dateStr]) state.days[dateStr] = { tasks:[], savings:[] };
+    return state.days[dateStr];
+  }
+
+  async function load(){
+    try{
+      if(window.storage && typeof window.storage.get === 'function'){
+        const res = await window.storage.get(STORAGE_KEY, false);
+        if(res && res.value){
+          state = JSON.parse(res.value);
+        }
+      }else{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw){ state = JSON.parse(raw); }
+      }
+      if(!state.days) state.days = {};
+      if(!state.title) state.title = DEFAULT_TITLE;
+      if(!state.goal || state.goal <= 0) state.goal = DEFAULT_GOAL;
+    }catch(e){
+      state = { days: {}, goal: DEFAULT_GOAL, title: DEFAULT_TITLE };
+    }
+    render();
+  }
+
+  async function persist(){
+    if(saving){ pendingSave = true; return; }
+    saving = true;
+    try{
+      if(window.storage && typeof window.storage.set === 'function'){
+        await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+      }else{
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    }catch(e){
+      console.error("Save failed", e);
+    }
+    saving = false;
+    if(pendingSave){ pendingSave = false; persist(); }
+  }
+
+  function totalSavedAllTime(){
+    let sum = 0;
+    Object.values(state.days).forEach(day=>{
+      (day.savings||[]).forEach(s=> sum += Number(s.amount)||0);
+    });
+    return sum;
+  }
+
+  function savingStreak(){
+    let streak = 0;
+    let d = todayStr();
+    while(true){
+      const day = state.days[d];
+      const total = day ? (day.savings||[]).reduce((a,s)=>a+(Number(s.amount)||0),0) : 0;
+      if(total > 0){ streak++; d = addDays(d,-1); }
+      else break;
+    }
+    return streak;
+  }
+
+  function last7(){
+    const out = [];
+    let d = todayStr();
+    for(let i=0;i<7;i++){
+      const day = state.days[d];
+      const total = day ? (day.savings||[]).reduce((a,s)=>a+(Number(s.amount)||0),0) : 0;
+      out.unshift({ date:d, total });
+      d = addDays(d,-1);
+    }
+    return out;
+  }
+
+  function last7Tasks(){
+    const out = [];
+    let d = todayStr();
+    for(let i=0;i<7;i++){
+      const day = state.days[d];
+      const totalTasks = day ? (day.tasks||[]).length : 0;
+      const done = day ? (day.tasks||[]).filter(t=>t.done).length : 0;
+      const pct = totalTasks > 0 ? (done / totalTasks) * 100 : 0;
+      out.unshift({ date:d, total: totalTasks, done, pct });
+      d = addDays(d,-1);
+    }
+    return out;
+  }
+
+  function accountTotals(){
+    const totals = { 'FDH Bank':0, 'National Bank':0, 'Airtel Money':0, 'Mpamba':0 };
+    Object.values(state.days).forEach(day=>{
+      (day.savings||[]).forEach(s=>{
+        const acct = s.account && s.account.trim() ? s.account : null;
+        if(!acct) return; // skip unknown / empty accounts
+        if(totals.hasOwnProperty(acct)) totals[acct] += Number(s.amount)||0;
+      });
+    });
+    return totals;
+  }
+
+  function categoryTotals(){
+    const totals = { 'Car':0, 'Savings':0, 'Plot':0 };
+    Object.values(state.days).forEach(day=>{
+      (day.savings||[]).forEach(s=>{
+        const cat = s.note && s.note.trim() ? s.note : null;
+        if(!cat) return;
+        if(totals.hasOwnProperty(cat)) totals[cat] += Number(s.amount)||0;
+      });
+    });
+    return totals;
+  }
+
+  function categoryPieHtml(){
+    const totals = categoryTotals();
+    const colors = { 'Car':'#ef4444', 'Savings':'#3b82f6', 'Plot':'#10b981' };
+    const keys = Object.keys(totals);
+    const sum = keys.reduce((a,k)=>a+totals[k],0);
+    let cumulative = 0;
+    const stops = [];
+    keys.forEach(k=>{
+      const val = totals[k];
+      const pct = sum>0 ? (val/sum)*100 : 0;
+      if(pct>0) stops.push(`${colors[k]} ${cumulative}% ${cumulative+pct}%`);
+      cumulative += pct;
+    });
+    const bg = stops.length ? `conic-gradient(${stops.join(',')})` : '#f1f5f9';
+    const centerText = `MK ${sum.toLocaleString()}`;
+    return `
+      <div class="account-pie">
+        <div class="pie" style="width:96px;height:96px;background:${bg}">
+          <div class="pie-center" style="width:62px;height:62px">${centerText}</div>
+        </div>
+        <div class="pie-legend">
+          ${keys.map(k=>{
+            const target = state.targets && state.targets[k] ? state.targets[k] : 0;
+            const pct = target>0 ? Math.min(100, (totals[k]/target)*100) : 0;
+            const left = Math.max(0, (target || 0) - (totals[k]||0));
+            return `<div class="pie-item" style="align-items:flex-start"><span class="pie-swatch" style="background:${colors[k]}"></span><div><div>${k} — MK ${totals[k].toLocaleString()} <span style="color:var(--ink-soft);font-size:11px">(Target: MK ${target.toLocaleString()} — ${Math.round(pct)}%)</span></div><div class="category-remaining">Left to reach: MK ${left.toLocaleString()}</div></div></div>`
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function summaryGraphHtml(){
+    const totals = categoryTotals();
+    const totalSaved = totalSavedAllTime();
+    const remaining = Math.max(0, state.goal - totalSaved);
+    const items = [
+      {label:'Grand goal', value: state.goal, color: 'var(--gold-deep)'},
+      {label:'Saved so far', value: totalSaved, color: 'var(--sage-deep)'},
+      {label:'Remaining', value: remaining, color: 'var(--red)'}
+    ];
+    // add per-category totals and targets
+    ['Car','Savings','Plot'].forEach(k=>{
+      items.push({ label: `${k} total`, value: totals[k]||0, color: (k==='Car'?'#ef4444':(k==='Savings'?'#3b82f6':'#10b981')) });
+      const tgt = state.targets && state.targets[k] ? state.targets[k] : 0;
+      items.push({ label: `${k} target`, value: tgt, color: '#cbd5e1' });
+    });
+    const max = Math.max(1, ...items.map(i=>i.value));
+    return `
+      <div class="summary-graph">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3>Summary</h3>
+          <div>
+            <button id="exportExcelBtn" class="export-btn">Download Excel</button>
+          </div>
+        </div>
+        ${items.map(it=>{
+          const pct = Math.round((it.value/max)*100);
+          return `<div class="summary-row"><div class="summary-label">${it.label}</div><div class="summary-bar-track"><div class="summary-bar" style="width:${pct}%;background:${it.color}"></div></div><div class="summary-value">MK ${it.value.toLocaleString()}</div></div>`
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function summaryBarsHtml(){
+    // per-account and per-category bar summaries
+    const acct = accountTotals();
+    const cat = categoryTotals();
+    const acctKeys = Object.keys(acct);
+    const catKeys = Object.keys(cat);
+    const maxVal = Math.max(1, ...acctKeys.map(k=>acct[k]), ...catKeys.map(k=>cat[k]));
+    return `
+      <div class="summary-graph">
+        <h3>Bar summaries</h3>
+        <div class="bar-graph">
+          <div style="font-family:Space Mono,monospace;color:var(--ink-soft);font-size:13px">By account</div>
+          ${acctKeys.map(k=>{
+            const pct = Math.round((acct[k]/maxVal)*100);
+            const color = k==='FDH Bank'? '#2563eb' : k==='National Bank'? '#06b6d4' : k==='Airtel Money'? '#f97316' : '#10b981';
+            return `<div class="bar-group"><div class="bar-label">${k}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><div class="summary-value">MK ${acct[k].toLocaleString()}</div></div>`
+          }).join('')}
+          <div style="height:8px"></div>
+          <div style="font-family:Space Mono,monospace;color:var(--ink-soft);font-size:13px">By category</div>
+          ${catKeys.map(k=>{
+            const pct = Math.round((cat[k]/maxVal)*100);
+            const color = k==='Car'? '#ef4444' : k==='Savings'? '#3b82f6' : '#10b981';
+            return `<div class="bar-group"><div class="bar-label">${k}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><div class="summary-value">MK ${cat[k].toLocaleString()}</div></div>`
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function allSavingsHtml(){
+    // collect all savings across days, sorted by date desc
+    const rows = [];
+    Object.keys(state.days).forEach(d=>{
+      (state.days[d].savings||[]).forEach(s=> rows.push(Object.assign({}, s, { date: d })));
+    });
+    rows.sort((a,b)=> b.date.localeCompare(a.date));
+    return `
+      <div class="all-savings">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3>All savings entries</h3>
+          <div><button id="exportExcelBtn2" class="export-btn">Download Excel</button></div>
+        </div>
+        <ul class="savings-list">
+          ${rows.map(r=>{
+            return `<li class="savings-item" data-id="${r.id}" data-date="${r.date}"><div><div style="font-weight:700">MK ${Number(r.amount).toLocaleString()}</div><div class="meta">${r.note ? escapeHtml(r.note) : ''} — ${r.account ? escapeHtml(r.account) : ''} on ${displayDate(r.date)}</div></div><button class="del" data-action="delete-global-save" data-id="${r.id}" data-date="${r.date}" aria-label="Delete">Delete</button></li>`
+          }).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
+  function gatherExportData(){
+    const totals = categoryTotals();
+    const accounts = accountTotals();
+    const rows = [];
+    Object.keys(state.days).forEach(d=>{
+      (state.days[d].savings||[]).forEach(s=> rows.push({ date: d, amount: Number(s.amount)||0, note: s.note||'', account: s.account||'', id: s.id }));
+    });
+    rows.sort((a,b)=> a.date.localeCompare(b.date));
+    const summary = [];
+    summary.push(['Grand goal', state.goal]);
+    summary.push(['Saved so far', totalSavedAllTime()]);
+    summary.push(['Remaining', Math.max(0, state.goal - totalSavedAllTime())]);
+    summary.push([]);
+    summary.push(['Category','Total','Target','Left to reach']);
+    ['Car','Savings','Plot'].forEach(k=>{
+      const tgt = state.targets && state.targets[k] ? state.targets[k] : 0;
+      const tot = totals[k]||0;
+      summary.push([k, tot, tgt, Math.max(0, tgt - tot)]);
+    });
+    summary.push([]);
+    summary.push(['Account','Total']);
+    Object.keys(accounts).forEach(k=> summary.push([k, accounts[k]]));
+    return { summary, rows };
+  }
+
+  function exportToExcel(){
+    const { summary, rows } = gatherExportData();
+    // Prefer XLSX (SheetJS) when available
+    if(window.XLSX){
+      const wb = XLSX.utils.book_new();
+      const wsSummary = XLSX.utils.aoa_to_sheet(summary);
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+      const wsRows = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, wsRows, 'Entries');
+      XLSX.writeFile(wb, 'savings-summary.xlsx');
+      return;
+    }
+    // Fallback to CSV for entries
+    let csv = 'date,amount,note,account,id\n';
+    rows.forEach(r=>{
+      csv += `${r.date},"${r.amount}","${(r.note||'').replace(/"/g,'""')}","${(r.account||'').replace(/"/g,'""')}",${r.id}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'savings-entries.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  function pieHtml(){
+    const totals = accountTotals();
+    const color = { 'FDH Bank':'#2563eb','National Bank':'#06b6d4','Airtel Money':'#f97316','Mpamba':'#10b981','Unknown':'#cbd5e1' };
+    const keys = Object.keys(totals);
+    const sum = keys.reduce((a,k)=>a+totals[k],0);
+    let cumulative = 0;
+    const stops = [];
+    keys.forEach(k=>{
+      const val = totals[k];
+      const pct = sum>0 ? (val/sum)*100 : 0;
+      if(pct>0) { stops.push(`${color[k]} ${cumulative}% ${cumulative+pct}%`); }
+      cumulative += pct;
+    });
+    const bg = stops.length ? `conic-gradient(${stops.join(',')})` : '#f1f5f9';
+    const centerText = `MK ${sum.toLocaleString()}`;
+    return `
+      <div class="account-pie">
+        <div class="pie" style="background:${bg}">
+          <div class="pie-center">${centerText}</div>
+        </div>
+        <div class="pie-legend">
+          ${keys.map(k=>`<div class="pie-item"><span class="pie-swatch" style="background:${color[k]}"></span><span>${k} — MK ${totals[k].toLocaleString()}</span></div>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function stampSvg(){
+    return `<svg viewBox="0 0 64 64" class="stamp-badge" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="rough1"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter>
+      </defs>
+      <circle cx="32" cy="32" r="27" fill="none" stroke="#b8863b" stroke-width="3" filter="url(#rough1)"/>
+      <circle cx="32" cy="32" r="19" fill="none" stroke="#b8863b" stroke-width="1.4" filter="url(#rough1)" opacity="0.7"/>
+      <text x="32" y="38" text-anchor="middle" font-family="Space Mono, monospace" font-size="20" font-weight="700" fill="#8a5f22">MK</text>
+    </svg>`;
+  }
+  function streakSvg(n){
+    return `<svg viewBox="0 0 64 64" class="stamp-badge" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="rough2"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
+      </defs>
+      <circle cx="32" cy="32" r="27" fill="none" stroke="#5f7a4f" stroke-width="3" filter="url(#rough2)"/>
+      <text x="32" y="39" text-anchor="middle" font-family="Space Mono, monospace" font-size="22" font-weight="700" fill="#44603a">${n}</text>
+    </svg>`;
+  }
+
+  function checkIcon(){
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+  }
+  function trashIcon(){
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+  }
+  function donutSvg(pct){
+    const clamped = Math.max(0, Math.min(100, pct));
+    const r = 42, c = 2*Math.PI*r;
+    const savedLen = (clamped/100)*c;
+    return `<svg viewBox="0 0 100 100" width="108" height="108" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#efe5c9" stroke-width="14"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#5f7a4f" stroke-width="14"
+        stroke-dasharray="${savedLen} ${c-savedLen}" stroke-linecap="round"
+        transform="rotate(-90 50 50)"/>
+      <text x="50" y="46" text-anchor="middle" font-family="Space Mono, monospace" font-size="17" font-weight="700" fill="#1e2a20">${clamped.toFixed(0)}%</text>
+      <text x="50" y="61" text-anchor="middle" font-family="Inter, sans-serif" font-size="8.5" fill="#5b6a58">of goal</text>
+    </svg>`;
+  }
+
+  function render(){
+    const day = getDay(currentDate);
+    const tasks = day.tasks || [];
+    const savings = day.savings || [];
+    const doneCount = tasks.filter(t=>t.done).length;
+    const dayTotal = savings.reduce((a,s)=>a+(Number(s.amount)||0),0);
+    const streak = savingStreak();
+    const bars = last7();
+    const taskBars = last7Tasks();
+    const maxBar = Math.max(1, ...bars.map(b=>b.total));
+    const totalSaved = totalSavedAllTime();
+    const remaining = Math.max(0, state.goal - totalSaved);
+    const goalPct = state.goal > 0 ? (totalSaved / state.goal) * 100 : 0;
+    if(!state.targets) state.targets = { 'Car':0, 'Savings':0, 'Plot':0 };
+
+    app.innerHTML = `
+      <div class="masthead">
+        <div class="title-block">
+          <h1 data-text="Mc Donald Chiromo Daily Ledger">Mc Donald Chiromo Daily Ledger</h1>
+          <div class="sub">Tasks &amp; Savings, Kept by Hand</div>
+        </div>
+        <div class="date-nav">
+          <button id="prevDay" aria-label="Previous day">‹</button>
+          ${(() => {
+            const parts = currentDate.split('-');
+            const cy = parseInt(parts[0],10);
+            const cm = parseInt(parts[1],10);
+            const cd = parseInt(parts[2],10);
+            return `<div class="date-label"><form id="mastDateForm" style="display:flex;gap:6px;align-items:center"><select name="mast_day">${dayOptionsHtml(cd)}</select><select name="mast_month">${monthOptionsHtml(cm)}</select><select name="mast_year">${yearOptionsHtml(cy)}</select></form></div>`
+          })()}
+          <button id="nextDay" aria-label="Next day">›</button>
+          ${currentDate !== todayStr() ? `<button class="today-btn" id="gotoToday">Today</button>` : ``}
+        </div>
+      </div>
+
+      <div class="goal-card">
+        <div class="goal-head">
+          <h2>
+            <span class="goal-title-display">${escapeHtml(state.title || DEFAULT_TITLE)}</span>
+            <input class="goal-title-input" type="text" value="${escapeHtml(state.title || DEFAULT_TITLE)}" style="display:none; min-width:200px; padding:4px 8px; border:1px solid var(--rule); border-radius:6px;" />
+            <button type="button" class="icon-btn edit-title-btn" aria-label="Edit title" title="Edit title" style="color:var(--ink);background:transparent;width:auto;padding:6px 8px;margin-left:8px;">✎</button>
+          </h2>
+          <div class="goal-edit">
+            <span class="goal-label">Grand target</span>
+            <span style="margin-left:6px;color:var(--ink-soft);">MK</span>
+            <span class="goal-display">MK ${state.goal.toLocaleString()}</span>
+          </div>
+        </div>
+        <div class="goal-pct">${goalPct.toFixed(1)}% of the way there</div>
+        <form id="targetsForm" style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+          <label style="font-family:Space Mono,monospace; font-size:12px; color:var(--ink-soft)">Targets (follow Grand target):</label>
+          <input type="number" name="Car" placeholder="Car target" min="0" value="${state.targets.Car||0}" />
+          <input type="number" name="Savings" placeholder="Savings target" min="0" value="${state.targets.Savings||0}" />
+          <input type="number" name="Plot" placeholder="Plot target" min="0" value="${state.targets.Plot||0}" />
+          <button type="submit">Update targets</button>
+        </form>
+        <div class="goal-bar-track">
+          <div class="goal-bar-fill" style="width:${Math.min(100,goalPct)}%"></div>
+        </div>
+        <div class="goal-figures">
+          <div class="goal-figure saved">
+            <div class="num">MK ${totalSaved.toLocaleString()}</div>
+            <div class="lbl">Saved so far</div>
+          </div>
+          <div class="goal-figure remaining">
+            <div class="num">MK ${remaining.toLocaleString()}</div>
+            <div class="lbl">Left to reach</div>
+          </div>
+        </div>
+        <div class="goal-visuals">
+          <div class="donut-wrap">
+            ${donutSvg(goalPct)}
+            <div class="donut-legend">
+              <div class="legend-item"><span class="legend-swatch saved"></span>Saved — MK ${totalSaved.toLocaleString()}</div>
+              <div class="legend-item"><span class="legend-swatch remaining"></span>Remaining — MK ${remaining.toLocaleString()}</div>
+            </div>
+          </div>
+          ${pieHtml()}
+          ${categoryPieHtml()}
+        </div>
+        
+      </div>
+      ${summaryGraphHtml()}
+
+      <div class="stamp-row">
+        <div class="stamp">
+          ${stampSvg()}
+          <div>
+            <div class="stamp-num">MK ${totalSaved.toLocaleString()}</div>
+            <div class="stamp-label">Total saved, all time</div>
+          </div>
+        </div>
+        <div class="stamp">
+          ${streakSvg(streak)}
+          <div>
+            <div class="stamp-num">${streak} day${streak===1?'':'s'}</div>
+            <div class="stamp-label">Saving streak</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="columns">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Tasks</h2>
+            <div class="tally">${doneCount}/${tasks.length} done</div>
+          </div>
+          <form class="add-row" id="taskForm">
+            <input type="text" name="text" placeholder="Add a task for today…" autocomplete="off" />
+            <div style="display:flex;gap:6px;align-items:center">
+              <select name="due_day">${dayOptionsHtml()}</select>
+              <select name="due_month">${monthOptionsHtml()}</select>
+              <select name="due_year">${yearOptionsHtml()}</select>
+            </div>
+            <button type="submit">Add</button>
+          </form>
+          ${tasks.length === 0 ? `
+            <div class="empty-state">
+              <div class="glyph">✎</div>
+              <div class="msg">Nothing on the list yet. Add the first thing you need to do today.</div>
+            </div>
+          ` : `
+            <ul class="list" id="taskList">
+              ${tasks.map(t => `
+                <li class="task-item" data-id="${t.id}">
+                  <button class="checkbox ${t.done?'checked':''}" data-action="toggle-task" data-id="${t.id}" aria-label="${t.done?'Mark not done':'Mark done'}">${checkIcon()}</button>
+                  <div style="flex:1; min-width:0;">
+                    <span class="task-text ${t.done?'done':''}">${escapeHtml(t.text)}</span>
+                    ${t.due ? `<span class="task-date">Due: ${displayDate(t.due)}</span>` : ''}
+                  </div>
+                  <span class="task-status ${t.done?'done':'pending'}">${t.done?'Done':'Not done'}</span>
+                  <button class="icon-btn" data-action="delete-task" data-id="${t.id}" aria-label="Delete task">${trashIcon()}</button>
+                </li>
+              `).join("")}
+            </ul>
+          `}
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Savings</h2>
+            <div class="tally">${savings.length} entr${savings.length===1?'y':'ies'}</div>
+          </div>
+          <form class="add-row savings-row" id="saveForm">
+            <input type="number" name="amount" placeholder="MK" min="0" step="0.01" inputmode="decimal" required />
+            <select name="note" required>
+              <option value="">What for?</option>
+              <option value="Car">Car</option>
+              <option value="Savings">Savings</option>
+              <option value="Plot">Plot</option>
+            </select>
+            <select name="account" required>
+              <option value="">Where saved?</option>
+              <option value="FDH Bank">FDH Bank</option>
+              <option value="National Bank">National Bank</option>
+              <option value="Airtel Money">Airtel Money</option>
+              <option value="Mpamba">Mpamba</option>
+            </select>
+            <button type="submit">Add</button>
+          </form>
+          ${savings.length === 0 ? `
+            <div class="empty-state">
+              <div class="glyph">⊙</div>
+              <div class="msg">No savings logged today. Add what you set aside, even a little.</div>
+            </div>
+          ` : `
+            <ul class="list" id="saveList">
+              ${savings.map(s => `
+                <li class="save-item" data-id="${s.id}">
+                  <span class="save-amount">MK ${Number(s.amount).toLocaleString()}</span>
+                  <span class="save-note">${s.note ? escapeHtml(s.note) : ''}</span>
+                  ${s.account ? `<span class="save-account">${escapeHtml(s.account)}</span>` : ''}
+                  <button class="icon-btn" data-action="delete-save" data-id="${s.id}" aria-label="Delete entry">${trashIcon()}</button>
+                </li>
+              `).join("")}
+            </ul>
+          `}
+          <div class="day-total">
+            <span>Today's total</span>
+            <span>MK ${dayTotal.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="trend">
+        <h3>Last 7 days saved</h3>
+        <div class="bars">
+          ${bars.map(b => `
+            <div class="bar-col">
+              <div class="bar-value">${b.total>0 ? (b.total>=1000 ? (b.total/1000).toFixed(1)+'k' : b.total) : ''}</div>
+              <div class="bar" style="height:${Math.max(4, (b.total/maxBar)*90)}px" title="MK ${b.total.toLocaleString()}"></div>
+              <div class="bar-day">${displayDate(b.date).split(' ')[0]}</div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+        <div class="trend task-trend">
+          <h3>Tasks completion (last 7 days)</h3>
+          <div class="task-bars">
+            ${taskBars.map(tb => `
+              <div class="task-col" title="${tb.done}/${tb.total} tasks">
+                <div class="task-value">${tb.total>0?Math.round(tb.pct)+'%':''}</div>
+                <div class="task-fill" style="height:${tb.total>0?Math.max(6, (tb.pct/100)*64):4}px; background: linear-gradient(180deg, var(--sage) 0%, var(--gold) 100%);"></div>
+                <div class="task-day">${displayDate(tb.date).split(' ')[0]}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ${summaryBarsHtml()}
+      ${allSavingsHtml()}
+      <div class="hint">Saved automatically to this device — flip through days with the arrows above.</div>
+    `;
+
+    wireEvents();
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function monthOptionsHtml(selected){
+    const months = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return months.map((m,i)=>`<option value="${String(i).padStart(2,'0')}" ${selected===i? 'selected':''}>${i===0? 'Month': m}</option>`).join('');
+  }
+  function dayOptionsHtml(selected){
+    let out = ['<option value="">Day</option>'];
+    for(let d=1;d<=31;d++){ const v=String(d).padStart(2,'0'); out.push(`<option value="${v}" ${selected===d? 'selected':''}>${d}</option>`); }
+    return out.join('');
+  }
+  function yearOptionsHtml(selected){
+    const cy = new Date().getFullYear();
+    let out = ['<option value="">Year</option>'];
+    for(let y=cy-5;y<=cy+5;y++){ out.push(`<option value="${y}" ${selected===y? 'selected':''}>${y}</option>`); }
+    return out.join('');
+  }
+
+  // showConfirm returns a Promise that resolves true when user confirms, false otherwise
+  function showConfirm(message){
+    return new Promise((resolve)=>{
+      const modal = document.getElementById('confirmModal');
+      const msg = modal.querySelector('.confirm-msg');
+      const ok = document.getElementById('confirmOk');
+      const cancel = document.getElementById('confirmCancel');
+      msg.textContent = message;
+      modal.setAttribute('aria-hidden', 'false');
+      function cleanup(){
+        modal.setAttribute('aria-hidden', 'true');
+        ok.removeEventListener('click', onOk);
+        cancel.removeEventListener('click', onCancel);
+        document.removeEventListener('keydown', onKey);
+      }
+      function onOk(){ cleanup(); resolve(true); }
+      function onCancel(){ cleanup(); resolve(false); }
+      function onKey(e){ if(e.key === 'Escape'){ onCancel(); } }
+      ok.addEventListener('click', onOk);
+      cancel.addEventListener('click', onCancel);
+      document.addEventListener('keydown', onKey);
+    });
+  }
+
+  function wireEvents(){
+    // Grand target is now display-only; no inline edit form submission.
+
+    const prevBtn = document.getElementById("prevDay");
+    const nextBtn = document.getElementById("nextDay");
+    if(prevBtn) prevBtn.onclick = () => { currentDate = addDays(currentDate,-1); render(); };
+    if(nextBtn) nextBtn.onclick = () => { currentDate = addDays(currentDate,1); render(); };
+    const todayBtn = document.getElementById("gotoToday");
+    if(todayBtn) todayBtn.onclick = () => { currentDate = todayStr(); render(); };
+    const mastForm = document.getElementById('mastDateForm');
+    if(mastForm){
+      const daySel = mastForm.elements['mast_day'];
+      const monSel = mastForm.elements['mast_month'];
+      const yrSel = mastForm.elements['mast_year'];
+      function onMastChange(){
+        if(!daySel.value || !monSel.value || !yrSel.value) return;
+        currentDate = `${yrSel.value}-${monSel.value}-${daySel.value}`;
+        render();
+      }
+      if(daySel) daySel.onchange = onMastChange;
+      if(monSel) monSel.onchange = onMastChange;
+      if(yrSel) yrSel.onchange = onMastChange;
+    }
+    // title edit handlers
+    app.querySelectorAll('.edit-title-btn').forEach(btn=>{
+      btn.onclick = () => {
+        const head = btn.closest('.goal-head');
+        if(!head) return;
+        const disp = head.querySelector('.goal-title-display');
+        const inp = head.querySelector('.goal-title-input');
+        if(!disp || !inp) return;
+        disp.style.display = 'none';
+        inp.style.display = 'inline-block';
+        inp.focus();
+        inp.select && inp.select();
+      };
+    });
+    app.querySelectorAll('.goal-title-input').forEach(inp=>{
+      inp.onblur = () => {
+        const val = inp.value.trim();
+        if(val) state.title = val;
+        persist(); render();
+      };
+      inp.onkeydown = (e) => { if(e.key === 'Enter'){ inp.blur(); } };
+    });
+    const exportBtn = document.getElementById('exportExcelBtn');
+    if(exportBtn) exportBtn.onclick = () => { exportToExcel(); };
+    const exportBtn2 = document.getElementById('exportExcelBtn2');
+    if(exportBtn2) exportBtn2.onclick = () => { exportToExcel(); };
+
+    const taskForm = document.getElementById("taskForm");
+    if(taskForm){
+      taskForm.onsubmit = (e) => {
+        e.preventDefault();
+        const input = taskForm.elements["text"];
+        const daySel = taskForm.elements["due_day"];
+        const monSel = taskForm.elements["due_month"];
+        const yrSel = taskForm.elements["due_year"];
+        const text = input.value.trim();
+        let due = null;
+        if(daySel && monSel && yrSel && daySel.value && monSel.value && yrSel.value){
+          const y = yrSel.value, m = monSel.value, d = daySel.value;
+          due = `${y}-${m}-${d}`;
+        }
+        if(!text) return;
+        const day = getDay(currentDate);
+        day.tasks.push({ id: uid(), text, done:false, due });
+        persist(); render();
+      };
+    }
+
+    const saveForm = document.getElementById("saveForm");
+    if(saveForm){
+      saveForm.onsubmit = (e) => {
+        e.preventDefault();
+        const amountInput = saveForm.elements["amount"];
+        const noteInput = saveForm.elements["note"];
+        const accountInput = saveForm.elements["account"];
+        const amount = parseFloat(String(amountInput.value).replace(/,/g, ''));
+        if(!amount || amount <= 0) return;
+        if(!accountInput || !accountInput.value){
+          alert('Please select where the money was saved.');
+          if(accountInput) accountInput.focus();
+          return;
+        }
+        if(!noteInput || !noteInput.value){
+          alert('Please select what the money is for (Car, Savings, or Plot).');
+          if(noteInput) noteInput.focus();
+          return;
+        }
+        const day = getDay(currentDate);
+        day.savings.push({ id: uid(), amount, note: noteInput.value, account: accountInput.value });
+        persist(); render();
+      };
+    }
+
+    const targetsForm = document.getElementById('targetsForm');
+    if(targetsForm){
+      function updateGrandFromTargets(){
+        state.targets = state.targets || {};
+        const keys = ['Car','Savings','Plot'];
+        let sum = 0;
+        keys.forEach(k=>{
+          const raw = targetsForm.elements[k].value;
+          const v = parseFloat(String(raw).replace(/,/g,'')) || 0;
+          state.targets[k] = v;
+          sum += v;
+        });
+        state.goal = sum;
+        const goalDisplay = document.querySelector('.goal-display');
+        if(goalDisplay) goalDisplay.textContent = `MK ${state.goal.toLocaleString()}`;
+        persist(); render();
+      }
+      targetsForm.onsubmit = (e) => { e.preventDefault(); updateGrandFromTargets(); };
+      // debounced live update: when typing stops, update grand target (avoids interrupting input)
+      let updateTimer = null;
+      ['Car','Savings','Plot'].forEach(k=>{
+        const el = targetsForm.elements[k];
+        if(el) el.addEventListener('input', () => {
+          if(updateTimer) clearTimeout(updateTimer);
+          updateTimer = setTimeout(() => { updateGrandFromTargets(); updateTimer = null; }, 700);
+        });
+      });
+    }
+
+    app.querySelectorAll('[data-action="toggle-task"]').forEach(btn=>{
+      btn.onclick = () => {
+        const day = getDay(currentDate);
+        const t = day.tasks.find(t=>t.id===btn.dataset.id);
+        if(t){ t.done = !t.done; persist(); render(); }
+      };
+    });
+    app.querySelectorAll('[data-action="delete-task"]').forEach(btn=>{
+      btn.onclick = async () => {
+        const ok = await showConfirm('Delete this task? This action cannot be undone.');
+        if(!ok) return;
+        const day = getDay(currentDate);
+        day.tasks = day.tasks.filter(t=>t.id!==btn.dataset.id);
+        persist(); render();
+      };
+    });
+    app.querySelectorAll('[data-action="delete-save"]').forEach(btn=>{
+      btn.onclick = async () => {
+        const ok = await showConfirm('Delete this savings entry? This action cannot be undone.');
+        if(!ok) return;
+        const day = getDay(currentDate);
+        day.savings = day.savings.filter(s=>s.id!==btn.dataset.id);
+        persist(); render();
+      };
+    });
+    app.querySelectorAll('[data-action="delete-global-save"]').forEach(btn=>{
+      btn.onclick = async () => {
+        const ok = await showConfirm('Delete this savings entry? This action cannot be undone.');
+        if(!ok) return;
+        const date = btn.dataset.date;
+        const id = btn.dataset.id;
+        const day = state.days[date];
+        if(!day) return;
+        day.savings = (day.savings||[]).filter(s=>s.id!==id);
+        persist(); render();
+      };
+    });
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
